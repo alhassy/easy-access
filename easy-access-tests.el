@@ -1591,5 +1591,17 @@ body errors out mid-way."
     (should (equal (list :a "deep")    (easy-access-lookup rows 0)))
     (should (equal (list :a "shallow") (easy-access-lookup rows 1)))))
 
+(defaccesstest "eval-cache ---walks once per form, and walks anew under a changed registry"
+  ;; Font-lock evaluates the same `eq' keyword forms on every fontification, so
+  ;; the `eval' advice memoises walks by identity; a new registry must not see stale ones.
+  (let* ((form (list :foo '(list :foo 42)))
+         (walk (lambda () (car (easy-access--advice-eval-args (list form)))))
+         (first (funcall walk)))
+    (should (equal 42 (eval form t)))
+    (should (eq first (funcall walk)))
+    (let ((easy-access--rules (copy-sequence easy-access--rules)))
+      (should-not (eq first (funcall walk)))
+      (should (equal first (funcall walk))))))
+
 (provide 'easy-access-tests)
 ;;; easy-access-tests.el ends here

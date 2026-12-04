@@ -118,6 +118,20 @@ syntax and `easy-access-lookup' for the runtime dispatch."
 Most-recently-defined rule sits at the front; iteration returns
 the first matching guard.  Populated by `defcall'.")
 
+(defvar easy-access--eval-cache (make-hash-table :test 'eq :weakness 'key)
+  "Memo of `easy-access-walk' for forms reaching `eval', keyed by identity.
+Font-lock evaluates the same `eq' keyword forms on every fontification;
+re-walking them dominated, say, an Org export's htmlizing of src blocks.
+Entries vanish once their form is garbage.  The cache assumes a form is
+not mutated after it is evaluated ---true of the constant forms it serves.")
+
+(defvar easy-access--eval-cache-registries nil
+  "The (RULES . REWRITES) registry heads that filled `easy-access--eval-cache'.")
+
+(defun easy-access--clear-eval-cache ()
+  "Empties `easy-access--eval-cache', since a changed registry changes walks."
+  (clrhash easy-access--eval-cache))
+
 (defconst easy-access--setting-sentinel
   (make-symbol "easy-access--not-setting")
   "Sentinel value bound to `value' when a rule body is invoked as a getter.
@@ -165,6 +179,7 @@ workflow where re-evaluating means \"use my new definition.\""
           (cl-delete-if (lambda (r) (eq (easy-access-rule-name r) name))
                         easy-access--rules))
     (push rule easy-access--rules))
+  (easy-access--clear-eval-cache)
   rule)
 
 (defun easy-access--matching-rule (head)
@@ -943,6 +958,7 @@ front.  Mirrors `easy-access--upsert-rule' for `defcall' rules."
                           (eq (easy-access-rewrite-name r) name))
                         easy-access--rewrites))
     (push rewrite easy-access--rewrites))
+  (easy-access--clear-eval-cache)
   rewrite)
 
 (defun easy-access-remove-rewrite (name)
@@ -955,6 +971,7 @@ handler."
           (cl-delete-if (lambda (r)
                           (eq (easy-access-rewrite-name r) name))
                         easy-access--rewrites))
+    (easy-access--clear-eval-cache)
     (/= before (length easy-access--rewrites))))
 
 (eval-and-compile
@@ -1551,8 +1568,22 @@ the hook that makes `C-x C-e' and `C-M-x' honour easy-access syntax
   "Filter-args advice on `eval'.
 Walks (car ARGS) through `easy-access-walk'.  Catches `M-:' and
 any Lisp-level call to `eval' with a bare accessor form.  Idempotent
-on already-walked forms."
-  (cons (easy-access-walk (car args)) (cdr args)))
+on already-walked forms.
+
+Walks of compound forms are memoised in `easy-access--eval-cache'; a
+registry replaced wholesale ---say, by a `setq' in a test--- empties it,
+as do `defcall' and `defcall-rewrite' through their upserts."
+  (let ((form (car args)))
+    (if (atom form)
+        args
+      (unless (and (eq (car easy-access--eval-cache-registries) easy-access--rules)
+                   (eq (cdr easy-access--eval-cache-registries) easy-access--rewrites))
+        (easy-access--clear-eval-cache)
+        (setq easy-access--eval-cache-registries (cons easy-access--rules easy-access--rewrites)))
+      (let ((walked (gethash form easy-access--eval-cache easy-access--eval-cache)))
+        (when (eq walked easy-access--eval-cache)  ; The table itself marks a miss.
+          (setq walked (puthash form (easy-access-walk form) easy-access--eval-cache)))
+        (cons walked (cdr args))))))
 
 (defun easy-access--install ()
   "Install all hooks and advice that activate easy-access syntax.
