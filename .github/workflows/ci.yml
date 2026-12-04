@@ -25,6 +25,12 @@ jobs:
           repository: alhassy/snap
           path: snap
 
+      - name: Check out fancy-C-x-C-e.el (required by snap.el)
+        uses: actions/checkout@v4
+        with:
+          repository: alhassy/fancy-C-x-C-e
+          path: fancy-C-x-C-e
+
       - name: Install snap.el dependencies
         run: |
           emacs --batch \
@@ -43,6 +49,7 @@ jobs:
             --eval "(package-initialize)" \
             -L . \
             -L snap \
+            -L fancy-C-x-C-e \
             -f batch-byte-compile \
             easy-access.el easy-access-tests.el
 
@@ -54,5 +61,6 @@ jobs:
             --eval "(package-initialize)" \
             -L . \
             -L snap \
+            -L fancy-C-x-C-e \
             -l easy-access-tests.el \
             -f ert-run-tests-batch-and-exit

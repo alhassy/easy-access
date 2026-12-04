@@ -1,5 +1,5 @@
 EMACS ?= emacs
-BATCH := $(EMACS) --batch --eval '(package-initialize)' -L . -L ~/snap
+BATCH := $(EMACS) --batch --eval '(package-initialize)' -L . -L ~/snap -L ~/fancy-C-x-C-e
 
 .PHONY: all compile test clean
 

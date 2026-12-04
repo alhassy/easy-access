@@ -5,7 +5,7 @@
 
 ;;; Commentary:
 ;;
-;; ERT test suite for `easy-access'.  Uses `deftestfixture' from snap.el
+;; ERT test suite for `easy-access'.  Uses `snap-define-fixture' from snap.el
 ;; for fixtures.  Run headless:
 ;;
 ;;     emacs --batch -L . -L ~/snap --eval '(package-initialize)' \
@@ -43,13 +43,17 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'easy-access)
-(require 'snap)  ;; deftestfixture, deftest — load path set by Makefile
+(require 'snap)  ;; snap-define-fixture; load path set by Makefile
 
 ;;; -------------------------------------------------------------------------
 ;;; Fixtures
 ;;; -------------------------------------------------------------------------
 
-(deftestfixture defaccesstest
+;; Register the identity fixture under the conventional `deftest' name --
+;; per snap.el's commentary, callers opt in to `deftest' explicitly.
+(snap-define-fixture deftest)
+
+(snap-define-fixture defaccesstest
   "Enable `easy-access-mode' for the test body; restore prior state."
   (let ((was-on easy-access-mode))
     (unwind-protect
